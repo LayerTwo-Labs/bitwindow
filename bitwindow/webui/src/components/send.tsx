@@ -42,7 +42,7 @@ import {
   sendFeeTargets,
   sendTotals,
 } from '@/lib/send';
-import { sendDeposit } from '@/lib/sidechains';
+import { type SendDeposit as SendDepositAddress, sendDeposit } from '@/lib/sidechains';
 import { useMoney } from '@/lib/unit';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 import { useWalletBalance } from '@/lib/wallet-hooks';
@@ -51,6 +51,20 @@ type Recipient = { id: number; address: string; amount: string; requestError: st
 
 let nextId = 1;
 const newRecipient = (): Recipient => ({ id: nextId++, address: '', amount: '', requestError: null });
+
+/** The payments and the sidechain deposits of the rows of a send. */
+function sendOutputs(rows: { address: string; sats: bigint | null; deposit: SendDepositAddress }[]) {
+  const destinations: { [address: string]: bigint } = {};
+  const deposits: { slot: number; destination: string; amountSats: bigint }[] = [];
+  for (const r of rows) {
+    if (r.deposit && 'slot' in r.deposit) {
+      deposits.push({ slot: r.deposit.slot, destination: r.address, amountSats: r.sats ?? 0n });
+    } else {
+      destinations[r.address] = r.sats ?? 0n;
+    }
+  }
+  return { destinations, deposits };
+}
 
 /** A deposit address in the form, with the amount to peg. */
 type Peg = { slot: number; to: string; amount: string };
@@ -129,7 +143,13 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   }
 
   const single = recipients.length === 1;
-  const parsed = recipients.map((r) => ({ ...r, sats: parseCoin(r.amount), address: r.address.trim() }));
+  const slotSet = useMemo(() => new Set(slots.data?.keys() ?? []), [slots.data]);
+  const parsed = recipients.map((r) => ({
+    ...r,
+    sats: parseCoin(r.amount),
+    address: r.address.trim(),
+    deposit: sendDeposit(r.address.trim(), slotSet),
+  }));
   const filled = parsed.filter((r) => r.address || r.amount);
   const addressCounts = new Map<string, number>();
   for (const r of filled) {
@@ -151,7 +171,9 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     r.address && r.amount && (r.sats === null || r.sats <= 0n) ? 'Type an amount above 0.' : null;
   const valid =
     filled.length > 0 &&
-    filled.every((r) => r.address && addressError(r) === null && r.sats !== null && r.sats > 0n) &&
+    filled.every(
+      (r) => r.address && addressError(r) === null && !(r.deposit && 'error' in r.deposit) && r.sats !== null && r.sats > 0n,
+    ) &&
     rate !== null;
   const formError = (): string | null => {
     if (filled.length === 0 || filled.some((r) => !r.address)) {
@@ -174,7 +196,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   };
   const amountSats = filled.reduce((sum, r) => sum + (r.sats ?? 0n), 0n);
   const maxAddress = parsed.find((r) => r.id === maxId)?.address ?? '';
-  const destinations = Object.fromEntries(filled.map((r) => [r.address, r.sats ?? 0n]));
+  const { destinations, deposits } = sendOutputs(filled);
   const subtractFeeFromAmount = single && subtractFee && !maxAddress;
 
   const previewKey = [
@@ -194,6 +216,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     queryFn: () =>
       wallet.previewSend({
         destinations,
+        deposits,
         feeRateSatPerVbyte: rate ?? 1,
         subtractFeeFromAmount,
         subtractFeeFromAddress: maxAddress,
@@ -230,7 +253,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
   /** Opens Peg for a deposit address. Splits a payment request in the address field into the address and the amount. */
   const openRequest = (id: number, text: string) => {
     const to = text.trim();
-    const deposit = slots.data ? sendDeposit(to, new Set(slots.data.keys())) : null;
+    const deposit = slots.data ? sendDeposit(to, slotSet) : null;
     if (deposit !== null) {
       if ('error' in deposit) {
         update(id, { requestError: deposit.error });
@@ -267,10 +290,10 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     if (row?.address) {
       try {
         const probe = await wallet.previewSend({
-          destinations: {
-            ...Object.fromEntries(others.filter((r) => r.address && r.sats).map((r) => [r.address, r.sats ?? 0n])),
-            [row.address]: bip47NotificationDustSats,
-          },
+          ...sendOutputs([
+            ...others.filter((r) => r.address && r.sats),
+            { ...row, sats: bip47NotificationDustSats },
+          ]),
           feeRateSatPerVbyte: rate ?? 1,
           requiredInputs,
         });
@@ -320,6 +343,7 @@ export function SendPanel({ onClose }: { onClose: () => void }) {
     try {
       const res = await wallet.sendTransaction({
         destinations,
+        deposits,
         feeRateSatPerVbyte: rate ?? 1,
         subtractFeeFromAmount,
         subtractFeeFromAddress: maxAddress,

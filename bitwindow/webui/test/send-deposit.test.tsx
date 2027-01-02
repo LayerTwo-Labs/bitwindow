@@ -1,14 +1,20 @@
 import { create } from '@bufbuild/protobuf';
 import { createRouterTransport } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SendPanel } from '@/components/send';
 import { ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
+import {
+  type PreviewSendRequest,
+  type SendTransactionRequest,
+  WalletManagerService,
+  WalletState,
+} from '@/gen/walletmanager/v1/walletmanager_pb';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 import { formatDepositAddress } from '@/lib/sidechains';
@@ -29,7 +35,9 @@ vi.mock('@/components/sidechain-move', () => ({
 
 afterEach(cleanup);
 
-function renderSend() {
+type Calls = { previews: PreviewSendRequest[]; sends: SendTransactionRequest[] };
+
+function renderSend(calls: Calls = { previews: [], sends: [] }) {
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED, activeWalletId: 'w1' }),
@@ -37,12 +45,22 @@ function renderSend() {
       listUnspent: () => ({ utxos: [] }),
       listFrozenCoins: () => ({ frozen: [], drafts: [] }),
       estimateFee: () => ({ satPerVbyte: 2 }),
-      previewSend: () => ({ feeSats: 300n }),
+      previewSend: (req) => {
+        calls.previews.push(req);
+        return { feeSats: 300n };
+      },
+      sendTransaction: (req) => {
+        calls.sends.push(req);
+        return { txid: 'f'.repeat(64) };
+      },
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
     service(BitcoinConfService, {
       listNetworks: () => ({ networks: [{ id: 'regtest', network: 'regtest', isCurrent: true }] }),
     });
+  });
+  const bitwindowd = createRouterTransport(({ service }) => {
+    service(WalletService, { getCoinSelectionStrategy: () => ({ strategy: CoinSelectionStrategy.UNSPECIFIED }) });
   });
   function Seed({ children }: { children: ReactNode }) {
     const queryClient = useQueryClient();
@@ -55,7 +73,7 @@ function renderSend() {
     return children;
   }
   render(
-    <RpcProvider transport={transport} bitwindowdTransport={createRouterTransport(() => {})}>
+    <RpcProvider transport={transport} bitwindowdTransport={bitwindowd}>
       <Seed>
         <SendPanel onClose={() => {}} />
       </Seed>
@@ -99,5 +117,49 @@ describe('SendPanel with a deposit address', () => {
     paste('bcrt1qpay');
     expect(screen.getByRole('region', { name: 'Send' })).toBeTruthy();
     expect(screen.queryByTestId('peg')).toBeNull();
+  });
+});
+
+describe('SendPanel with a deposit among two recipients', () => {
+  const addRecipient = (address: string, value: string) => {
+    fireEvent.click(within(send()).getByRole('button', { name: 'Add Recipient' }));
+    const recipient = screen.getByRole('region', { name: 'Recipient' });
+    fireEvent.change(within(recipient).getByLabelText('Amount'), { target: { value } });
+    fireEvent.change(within(recipient).getByLabelText('To'), { target: { value: address } });
+    return recipient;
+  };
+  const mainButton = () => within(send()).getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+
+  it('pays the address and the deposit in one transaction', async () => {
+    const calls: Calls = { previews: [], sends: [] };
+    renderSend(calls);
+    fireEvent.change(within(send()).getByLabelText('Amount'), { target: { value: '0.1' } });
+    paste('bcrt1qpay');
+    const recipient = addRecipient(solana, '0.2');
+    fireEvent.click(within(recipient).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByTestId('peg')).toBeNull();
+    await waitFor(() =>
+      expect(calls.previews.at(-1)).toMatchObject({
+        destinations: { bcrt1qpay: 10_000_000n },
+        deposits: [{ slot: 8, destination: solana, amountSats: 20_000_000n }],
+      }),
+    );
+    await waitFor(() => expect(mainButton().disabled).toBe(false));
+    fireEvent.click(mainButton());
+    await waitFor(() => expect(calls.sends).toHaveLength(1));
+    expect(calls.sends[0]).toMatchObject({
+      destinations: { bcrt1qpay: 10_000_000n },
+      deposits: [{ slot: 8, destination: solana, amountSats: 20_000_000n }],
+    });
+  });
+
+  it('keeps the error for a bad checksum and sends nothing', async () => {
+    const calls: Calls = { previews: [], sends: [] };
+    renderSend(calls);
+    fireEvent.change(within(send()).getByLabelText('Amount'), { target: { value: '0.1' } });
+    paste('bcrt1qpay');
+    const recipient = addRecipient(`${solana.slice(0, -6)}000000`, '0.2');
+    expect(within(recipient).getByText('Invalid sidechain deposit address')).toBeTruthy();
+    expect(calls.previews.every((p) => p.deposits.length === 0 && Object.keys(p.destinations).length === 1)).toBe(true);
   });
 });

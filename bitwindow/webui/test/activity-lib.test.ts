@@ -40,6 +40,7 @@ function l1(over: Partial<L1Tx>): L1Tx {
     note: '',
     depositSlot: null,
     depositAddress: '',
+    depositSats: 0n,
     bmmSlot: null,
     mining: false,
     abandoned: false,
@@ -168,7 +169,7 @@ describe('withdrawalFacts', () => {
 
 describe('mergeActivity', () => {
   it('waits for the sidechain to credit a deposit', () => {
-    const tx = l1({ depositSlot: 9, netSats: -2_000n, feeSats: 100n, depositAddress: 's9_x' });
+    const tx = l1({ depositSlot: 9, netSats: -2_000n, feeSats: 100n, depositAddress: 's9_x', depositSats: 1_900n });
     const [item] = mergeActivity({ bitcoin: [tx], sidechains: [thunder()], ownAddresses: null, chainName });
     expect(item).toMatchObject({
       kind: 'deposit',
@@ -180,6 +181,12 @@ describe('mergeActivity', () => {
       address: 's9_x',
     });
     expect(activityTitle(item)).toBe('Deposit to Thunder');
+  });
+
+  it('shows only the deposit of a transaction that also pays an address', () => {
+    const tx = l1({ depositSlot: 9, netSats: -52_000n, feeSats: 300n, depositAddress: 's9_x', depositSats: 40_000n });
+    const [item] = mergeActivity({ bitcoin: [tx], sidechains: [thunder()], ownAddresses: null, chainName });
+    expect(item).toMatchObject({ kind: 'deposit', amountSats: 40_000n, feeSats: 300n, toAccountName: 'Thunder' });
   });
 
   it('does not wait for a credit of a deposit to another wallet', () => {

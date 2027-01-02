@@ -18,6 +18,8 @@ export type L1Tx = {
   note: string;
   depositSlot: number | null;
   depositAddress: string;
+  /** The sats that the deposit of the transaction pays to its sidechain. */
+  depositSats: bigint;
   bmmSlot: number | null;
   mining: boolean;
   abandoned: boolean;
@@ -48,6 +50,7 @@ export function groupTransactions(entries: TransactionEntry[]): L1Tx[] {
           note: '',
           depositSlot: null,
           depositAddress: '',
+          depositSats: 0n,
           bmmSlot: null,
           mining: false,
           abandoned: entry.abandoned,
@@ -81,6 +84,7 @@ export function groupTransactions(entries: TransactionEntry[]): L1Tx[] {
     if (entry.sidechainDeposit) {
       tx.depositSlot = entry.sidechainDeposit.slot;
       tx.depositAddress = entry.sidechainDeposit.destination;
+      tx.depositSats = entry.sidechainDeposit.amountSats;
     }
     if (entry.bmmBid) {
       tx.bmmSlot = entry.bmmBid.slot;

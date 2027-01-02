@@ -83,7 +83,7 @@ export function nicknameDeposit(
     ...maturing.map((m) => ({ sats: m.output.valueSats, blocks: m.blocks })),
     ...pegs
       .filter((tx) => !maturing.some((m) => sameDeposit(m.output, tx.txid)))
-      .map((tx) => ({ sats: -tx.netSats - tx.feeSats, blocks: depositMaturity - Math.max(0, tx.confirmations - 1) })),
+      .map((tx) => ({ sats: tx.depositSats, blocks: depositMaturity - Math.max(0, tx.confirmations - 1) })),
   ].sort((a, b) => a.blocks - b.blocks);
   return waiting.length === 0 ? { kind: 'none' } : { kind: 'waiting', ...waiting[0] };
 }
